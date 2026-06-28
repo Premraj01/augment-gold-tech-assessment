@@ -1,0 +1,37 @@
+<div class="layout">
+  <aside class="sidebar" [class.collapsed]="collapsed">
+    <div class="sidebar-top">
+      <button
+        type="button"
+        class="toggle"
+        (click)="toggleSidebar()"
+        [attr.aria-label]="collapsed ? 'Expand sidebar' : 'Collapse sidebar'"
+      >
+        ☰
+      </button>
+    </div>
+
+    <nav>
+      <a
+        *ngFor="let item of navItems"
+        [routerLink]="item.path"
+        routerLinkActive="active"
+        class="nav-link"
+        [title]="item.label"
+      >
+        <span class="icon">{{ item.label.charAt(0) }}</span>
+        <span class="label" *ngIf="!collapsed">{{ item.label }}</span>
+      </a>
+    </nav>
+  </aside>
+
+  <div class="content">
+    <header class="app-header">
+      <h1>{{ title }}</h1>
+    </header>
+
+    <main class="app-main">
+      <router-outlet />
+    </main>
+  </div>
+</div>

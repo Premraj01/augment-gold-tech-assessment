@@ -1,0 +1,106 @@
+:host {
+  display: block;
+  max-width: 1000px;
+  margin: 0 auto;
+}
+
+/* Bulk upload modal */
+.hint {
+  font-size: 0.88rem;
+  color: #475467;
+  margin: 0;
+  line-height: 1.5;
+
+  code {
+    background: #f2f4f7;
+    padding: 0.1rem 0.35rem;
+    border-radius: 4px;
+    font-size: 0.85em;
+  }
+}
+
+.link-btn {
+  background: none;
+  border: none;
+  color: #6941c6;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+  font-size: 0.88rem;
+}
+.link-btn:hover {
+  text-decoration: underline;
+}
+
+input[type='file'] {
+  font-size: 0.9rem;
+}
+
+.progress-block {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.progress-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.9rem;
+  color: #475467;
+}
+
+.progress-head .badge {
+  text-transform: capitalize;
+}
+.badge.done {
+  background: #e7f6ec;
+  color: #067647;
+}
+.badge.failed {
+  background: #fef3f2;
+  color: #b42318;
+}
+
+.progress-bar {
+  height: 10px;
+  background: #eceae4;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: #6941c6;
+  transition: width 0.3s ease;
+}
+
+.progress-stats {
+  display: flex;
+  gap: 1rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.progress-stats .ok {
+  color: #067647;
+}
+.progress-stats .bad {
+  color: #b42318;
+}
+
+.errors-list {
+  font-size: 0.83rem;
+  color: #475467;
+  max-height: 160px;
+  overflow-y: auto;
+  background: #fcfcfd;
+  border: 1px solid #eaecf0;
+  border-radius: 8px;
+  padding: 0.6rem 0.8rem;
+
+  ul {
+    margin: 0.4rem 0 0;
+    padding-left: 1.1rem;
+  }
+  li {
+    margin-bottom: 0.2rem;
+  }
+}

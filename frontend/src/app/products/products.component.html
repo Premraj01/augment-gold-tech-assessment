@@ -1,0 +1,241 @@
+<section class="card">
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <div class="toolbar-left">
+      <input
+        type="search"
+        class="search"
+        placeholder="Search products…"
+        [(ngModel)]="search"
+        (ngModelChange)="onSearchChange()"
+      />
+
+      <select
+        class="filter"
+        [(ngModel)]="categoryFilter"
+        (ngModelChange)="onFilterChange()"
+      >
+        <option value="">All categories</option>
+        <option *ngFor="let cat of categoryList" [value]="cat.id">{{ cat.name }}</option>
+      </select>
+
+      <button
+        type="button"
+        class="btn ghost"
+        *ngIf="search || categoryFilter"
+        (click)="clearFilters()"
+      >
+        Clear
+      </button>
+    </div>
+
+    <div class="toolbar-right">
+      <button type="button" class="btn secondary" (click)="exportCsv()">Export CSV</button>
+      <button type="button" class="btn secondary" (click)="openBulk()">Bulk Upload</button>
+      <button type="button" class="btn primary" (click)="openAdd()">+ Add Product</button>
+    </div>
+  </div>
+
+  <p class="error" *ngIf="error">{{ error }}</p>
+  <p *ngIf="loading">Loading…</p>
+
+  <!-- Table -->
+  <table class="data-table" *ngIf="!loading">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Name</th>
+        <th>Category</th>
+        <th class="num">Price</th>
+        <th class="actions-col">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *ngFor="let product of paged">
+        <td>
+          <button type="button" class="id-link" (click)="openEdit(product)">
+            {{ product.id }}
+          </button>
+        </td>
+        <td>{{ product.name }}</td>
+        <td><span class="badge">{{ product.category.name }}</span></td>
+        <td class="num">{{ product.price | currency: 'INR' : 'symbol' : '1.2-2' }}</td>
+        <td class="actions-col">
+          <div class="kebab-wrap">
+            <button
+              type="button"
+              class="kebab"
+              (click)="toggleMenu(product.id, $event)"
+              [attr.aria-expanded]="openMenuId === product.id"
+              aria-label="Row actions"
+            >
+              ⋮
+            </button>
+
+            <div class="menu" *ngIf="openMenuId === product.id">
+              <button type="button" class="menu-item" (click)="openEdit(product)">Edit</button>
+              <button type="button" class="menu-item danger" (click)="remove(product)">
+                Delete
+              </button>
+            </div>
+          </div>
+        </td>
+      </tr>
+      <tr *ngIf="!paged.length">
+        <td colspan="5" class="empty">No products found.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- Pagination -->
+  <div class="pagination" *ngIf="!loading && filtered.length">
+    <div class="page-size">
+      <label>
+        Rows per page:
+        <select [(ngModel)]="pageSize" (ngModelChange)="onPageSizeChange()">
+          <option *ngFor="let size of pageSizeOptions" [ngValue]="size">{{ size }}</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="page-info">
+      {{ rangeStart }}–{{ rangeEnd }} of {{ filtered.length }}
+    </div>
+
+    <div class="page-controls">
+      <button type="button" class="btn ghost" [disabled]="page === 1" (click)="prevPage()">
+        ‹ Prev
+      </button>
+      <span class="page-current">Page {{ page }} / {{ totalPages }}</span>
+      <button
+        type="button"
+        class="btn ghost"
+        [disabled]="page === totalPages"
+        (click)="nextPage()"
+      >
+        Next ›
+      </button>
+    </div>
+  </div>
+</section>
+
+<!-- Add / Edit Modal -->
+<div class="modal-backdrop" *ngIf="modalOpen" (click)="closeModal()">
+  <div class="modal" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2>{{ editingId === null ? 'Add Product' : 'Edit Product ' + editingId }}</h2>
+      <button type="button" class="close" (click)="closeModal()" aria-label="Close">×</button>
+    </div>
+
+    <form [formGroup]="form" (ngSubmit)="save()" class="modal-body">
+      <div class="field">
+        <label for="name">Name</label>
+        <input id="name" type="text" formControlName="name" placeholder="e.g. 24K Gold Coin 1g" />
+        <small class="error" *ngIf="form.controls.name.touched && form.controls.name.invalid">
+          Name is required.
+        </small>
+      </div>
+
+      <div class="field">
+        <label for="category">Category</label>
+        <select id="category" class="filter" formControlName="categoryId">
+          <option value="" disabled>Select a category</option>
+          <option *ngFor="let cat of categoryList" [value]="cat.id">{{ cat.name }}</option>
+        </select>
+        <small
+          class="error"
+          *ngIf="form.controls.categoryId.touched && form.controls.categoryId.invalid"
+        >
+          Category is required.
+        </small>
+      </div>
+
+      <div class="field">
+        <label for="price">Price (₹)</label>
+        <input id="price" type="number" min="0" step="0.01" formControlName="price" />
+        <small class="error" *ngIf="form.controls.price.touched && form.controls.price.invalid">
+          Enter a valid price (0 or greater).
+        </small>
+      </div>
+
+      <p class="error" *ngIf="formError">{{ formError }}</p>
+
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" (click)="closeModal()">Cancel</button>
+        <button type="submit" class="btn primary" [disabled]="saving">
+          {{ saving ? 'Saving…' : editingId === null ? 'Create' : 'Save changes' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Bulk Upload Modal -->
+<div class="modal-backdrop" *ngIf="bulkModalOpen" (click)="closeBulk()">
+  <div class="modal" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2>Bulk Upload Products</h2>
+      <button type="button" class="close" (click)="closeBulk()" aria-label="Close">×</button>
+    </div>
+
+    <div class="modal-body">
+      <p class="hint">
+        Upload a CSV with columns <code>name, category, price</code>. Large files are processed
+        in the background — you can watch progress below.
+        <button type="button" class="link-btn" (click)="downloadTemplate()">
+          Download template
+        </button>
+      </p>
+
+      <!-- File picker (hidden while a job is running / done) -->
+      <div class="field" *ngIf="!job">
+        <input type="file" accept=".csv,text/csv" (change)="onFileSelected($event)" />
+        <small *ngIf="selectedFile" class="muted">
+          Selected: {{ selectedFile.name }} ({{ (selectedFile.size / 1024) | number: '1.0-0' }} KB)
+        </small>
+      </div>
+
+      <p class="error" *ngIf="bulkError">{{ bulkError }}</p>
+
+      <!-- Progress -->
+      <div class="progress-block" *ngIf="job">
+        <div class="progress-head">
+          <span class="badge" [class.done]="job.status === 'completed'"
+                [class.failed]="job.status === 'failed'">{{ job.status }}</span>
+          <span>{{ job.processed }} / {{ job.total }} rows</span>
+        </div>
+
+        <div class="progress-bar">
+          <div class="progress-fill" [style.width.%]="progressPercent"></div>
+        </div>
+
+        <div class="progress-stats">
+          <span class="ok">✓ {{ job.succeeded }} added</span>
+          <span class="bad" *ngIf="job.failed > 0">✕ {{ job.failed }} failed</span>
+        </div>
+
+        <div class="errors-list" *ngIf="job.errors && job.errors.length">
+          <strong>Issues (first {{ job.errors.length }}):</strong>
+          <ul>
+            <li *ngFor="let e of job.errors">Row {{ e.row }}: {{ e.message }}</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" (click)="closeBulk()">
+          {{ job && (job.status === 'completed' || job.status === 'failed') ? 'Close' : 'Cancel' }}
+        </button>
+        <button
+          type="button"
+          class="btn primary"
+          *ngIf="!job"
+          [disabled]="uploading || !selectedFile"
+          (click)="uploadBulk()"
+        >
+          {{ uploading ? 'Uploading…' : 'Upload' }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

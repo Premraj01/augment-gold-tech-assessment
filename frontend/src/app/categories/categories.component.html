@@ -1,0 +1,141 @@
+<section class="card">
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <div class="toolbar-left">
+      <input
+        type="search"
+        class="search"
+        placeholder="Search categories…"
+        [(ngModel)]="search"
+        (ngModelChange)="onSearchChange()"
+      />
+      <button type="button" class="btn ghost" *ngIf="search" (click)="clearFilters()">
+        Clear
+      </button>
+    </div>
+
+    <div class="toolbar-right">
+      <button type="button" class="btn secondary" (click)="exportCsv()">Export CSV</button>
+      <button type="button" class="btn primary" (click)="openAdd()">+ Add Category</button>
+    </div>
+  </div>
+
+  <p class="error" *ngIf="error">{{ error }}</p>
+  <p *ngIf="loading">Loading…</p>
+
+  <!-- Table -->
+  <table class="data-table" *ngIf="!loading">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Name</th>
+        <th>Description</th>
+        <th class="actions-col">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *ngFor="let category of paged">
+        <td>
+          <button type="button" class="id-link" (click)="openEdit(category)">
+            {{ category.id }}
+          </button>
+        </td>
+        <td><span class="badge">{{ category.name }}</span></td>
+        <td>
+          <span *ngIf="category.description">{{ category.description }}</span>
+          <span *ngIf="!category.description" class="muted">—</span>
+        </td>
+        <td class="actions-col">
+          <div class="kebab-wrap">
+            <button
+              type="button"
+              class="kebab"
+              (click)="toggleMenu(category.id, $event)"
+              [attr.aria-expanded]="openMenuId === category.id"
+              aria-label="Row actions"
+            >
+              ⋮
+            </button>
+            <div class="menu" *ngIf="openMenuId === category.id">
+              <button type="button" class="menu-item" (click)="openEdit(category)">Edit</button>
+              <button type="button" class="menu-item danger" (click)="remove(category)">
+                Delete
+              </button>
+            </div>
+          </div>
+        </td>
+      </tr>
+      <tr *ngIf="!paged.length">
+        <td colspan="4" class="empty">No categories found.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <!-- Pagination -->
+  <div class="pagination" *ngIf="!loading && filtered.length">
+    <div class="page-size">
+      <label>
+        Rows per page:
+        <select [(ngModel)]="pageSize" (ngModelChange)="onPageSizeChange()">
+          <option *ngFor="let size of pageSizeOptions" [ngValue]="size">{{ size }}</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="page-info">{{ rangeStart }}–{{ rangeEnd }} of {{ filtered.length }}</div>
+
+    <div class="page-controls">
+      <button type="button" class="btn ghost" [disabled]="page === 1" (click)="prevPage()">
+        ‹ Prev
+      </button>
+      <span class="page-current">Page {{ page }} / {{ totalPages }}</span>
+      <button
+        type="button"
+        class="btn ghost"
+        [disabled]="page === totalPages"
+        (click)="nextPage()"
+      >
+        Next ›
+      </button>
+    </div>
+  </div>
+</section>
+
+<!-- Add / Edit Modal -->
+<div class="modal-backdrop" *ngIf="modalOpen" (click)="closeModal()">
+  <div class="modal" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2>{{ editingId === null ? 'Add Category' : 'Edit Category ' + editingId }}</h2>
+      <button type="button" class="close" (click)="closeModal()" aria-label="Close">×</button>
+    </div>
+
+    <form [formGroup]="form" (ngSubmit)="save()" class="modal-body">
+      <div class="field">
+        <label for="name">Name</label>
+        <input id="name" type="text" formControlName="name" placeholder="e.g. Gold" />
+        <small class="error" *ngIf="form.controls.name.touched && form.controls.name.invalid">
+          Name is required.
+        </small>
+      </div>
+
+      <div class="field">
+        <label for="description">Description</label>
+        <textarea
+          id="description"
+          rows="3"
+          formControlName="description"
+          placeholder="Optional description"
+        ></textarea>
+      </div>
+
+      <p class="error" *ngIf="formError">{{ formError }}</p>
+
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" (click)="closeModal()">Cancel</button>
+        <button type="submit" class="btn primary" [disabled]="saving">
+          {{ saving ? 'Saving…' : editingId === null ? 'Create' : 'Save changes' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
