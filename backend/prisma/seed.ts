@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import bcrypt from 'bcryptjs';
 import { generateId } from '../src/utils/id';
 
 const prisma = new PrismaClient();
@@ -21,11 +22,12 @@ async function main() {
     { name: 'Grace Hopper', email: 'grace@example.com' },
   ];
 
+  const defaultPasswordHash = await bcrypt.hash('Password123!', 10);
   for (const user of users) {
     await prisma.user.upsert({
       where: { email: user.email },
       update: {},
-      create: { id: newId(), ...user },
+      create: { id: newId(), ...user, password: defaultPasswordHash },
     });
   }
 

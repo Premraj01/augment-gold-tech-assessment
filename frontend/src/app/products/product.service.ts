@@ -1,8 +1,8 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { Product, ProductPayload } from './product.model';
+import { PagedProducts, Product, ProductPayload, ProductQuery } from './product.model';
 
 export interface BulkUploadJob {
   id: string;
@@ -27,8 +27,15 @@ export class ProductService {
   private readonly baseUrl = `${environment.apiUrl}/products`;
   private http = inject(HttpClient);
 
-  list(): Observable<Product[]> {
-    return this.http.get<Product[]>(this.baseUrl);
+  list(query: ProductQuery): Observable<PagedProducts> {
+    const params = new HttpParams()
+      .set('page', query.page)
+      .set('pageSize', query.pageSize)
+      .set('search', query.search)
+      .set('categoryId', query.categoryId)
+      .set('sort', query.sort)
+      .set('order', query.order);
+    return this.http.get<PagedProducts>(this.baseUrl, { params });
   }
 
   get(id: string): Observable<Product> {
@@ -45,6 +52,17 @@ export class ProductService {
 
   remove(id: string): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/${id}`);
+  }
+
+  // Download a report honouring the current search/filter/sort.
+  downloadReport(format: 'csv' | 'xlsx', query: Partial<ProductQuery>): Observable<Blob> {
+    const params = new HttpParams()
+      .set('format', format)
+      .set('search', query.search ?? '')
+      .set('categoryId', query.categoryId ?? '')
+      .set('sort', query.sort ?? 'createdAt')
+      .set('order', query.order ?? 'asc');
+    return this.http.get(`${this.baseUrl}/report`, { params, responseType: 'blob' });
   }
 
   bulkUpload(file: File): Observable<BulkUploadAck> {

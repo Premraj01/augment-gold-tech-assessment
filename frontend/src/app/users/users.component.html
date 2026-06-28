@@ -121,6 +121,21 @@
         </small>
       </div>
 
+      <div class="field">
+        <label for="password">
+          Password{{ editingId ? ' (leave blank to keep current)' : '' }}
+        </label>
+        <input
+          id="password"
+          type="password"
+          formControlName="password"
+          placeholder="At least 6 characters"
+        />
+        <small class="error" *ngIf="form.controls.password.touched && form.controls.password.invalid">
+          Password must be at least 6 characters.
+        </small>
+      </div>
+
       <p class="error" *ngIf="formError">{{ formError }}</p>
 
       <div class="modal-actions">

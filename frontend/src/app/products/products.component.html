@@ -5,32 +5,28 @@
       <input
         type="search"
         class="search"
-        placeholder="Search products…"
+        placeholder="Search name or category…"
         [(ngModel)]="search"
         (ngModelChange)="onSearchChange()"
       />
 
-      <select
-        class="filter"
-        [(ngModel)]="categoryFilter"
-        (ngModelChange)="onFilterChange()"
-      >
+      <select class="filter" [(ngModel)]="categoryFilter" (ngModelChange)="onFilterChange()">
         <option value="">All categories</option>
         <option *ngFor="let cat of categoryList" [value]="cat.id">{{ cat.name }}</option>
       </select>
 
-      <button
-        type="button"
-        class="btn ghost"
-        *ngIf="search || categoryFilter"
-        (click)="clearFilters()"
-      >
+      <button type="button" class="btn ghost" *ngIf="search || categoryFilter" (click)="clearFilters()">
         Clear
       </button>
     </div>
 
     <div class="toolbar-right">
-      <button type="button" class="btn secondary" (click)="exportCsv()">Export CSV</button>
+      <button type="button" class="btn secondary" [disabled]="exporting" (click)="downloadReport('csv')">
+        Export CSV
+      </button>
+      <button type="button" class="btn secondary" [disabled]="exporting" (click)="downloadReport('xlsx')">
+        Export XLSX
+      </button>
       <button type="button" class="btn secondary" (click)="openBulk()">Bulk Upload</button>
       <button type="button" class="btn primary" (click)="openAdd()">+ Add Product</button>
     </div>
@@ -44,18 +40,24 @@
     <thead>
       <tr>
         <th>ID</th>
+        <th>Image</th>
         <th>Name</th>
         <th>Category</th>
-        <th class="num">Price</th>
+        <th class="num sortable" (click)="sortByPrice()">
+          Price
+          <span class="sort-ind" *ngIf="sort === 'price'">{{ order === 'asc' ? '▲' : '▼' }}</span>
+        </th>
         <th class="actions-col">Actions</th>
       </tr>
     </thead>
     <tbody>
-      <tr *ngFor="let product of paged">
+      <tr *ngFor="let product of products">
         <td>
-          <button type="button" class="id-link" (click)="openEdit(product)">
-            {{ product.id }}
-          </button>
+          <button type="button" class="id-link" (click)="openEdit(product)">{{ product.id }}</button>
+        </td>
+        <td>
+          <img *ngIf="product.image" [src]="product.image" alt="" class="thumb" />
+          <span *ngIf="!product.image" class="muted">—</span>
         </td>
         <td>{{ product.name }}</td>
         <td><span class="badge">{{ product.category.name }}</span></td>
@@ -71,24 +73,21 @@
             >
               ⋮
             </button>
-
             <div class="menu" *ngIf="openMenuId === product.id">
               <button type="button" class="menu-item" (click)="openEdit(product)">Edit</button>
-              <button type="button" class="menu-item danger" (click)="remove(product)">
-                Delete
-              </button>
+              <button type="button" class="menu-item danger" (click)="remove(product)">Delete</button>
             </div>
           </div>
         </td>
       </tr>
-      <tr *ngIf="!paged.length">
-        <td colspan="5" class="empty">No products found.</td>
+      <tr *ngIf="!products.length">
+        <td colspan="6" class="empty">No products found.</td>
       </tr>
     </tbody>
   </table>
 
-  <!-- Pagination -->
-  <div class="pagination" *ngIf="!loading && filtered.length">
+  <!-- Pagination (server-side) -->
+  <div class="pagination" *ngIf="!loading && total">
     <div class="page-size">
       <label>
         Rows per page:
@@ -98,21 +97,12 @@
       </label>
     </div>
 
-    <div class="page-info">
-      {{ rangeStart }}–{{ rangeEnd }} of {{ filtered.length }}
-    </div>
+    <div class="page-info">{{ rangeStart }}–{{ rangeEnd }} of {{ total }}</div>
 
     <div class="page-controls">
-      <button type="button" class="btn ghost" [disabled]="page === 1" (click)="prevPage()">
-        ‹ Prev
-      </button>
+      <button type="button" class="btn ghost" [disabled]="page === 1" (click)="prevPage()">‹ Prev</button>
       <span class="page-current">Page {{ page }} / {{ totalPages }}</span>
-      <button
-        type="button"
-        class="btn ghost"
-        [disabled]="page === totalPages"
-        (click)="nextPage()"
-      >
+      <button type="button" class="btn ghost" [disabled]="page === totalPages" (click)="nextPage()">
         Next ›
       </button>
     </div>
@@ -158,6 +148,11 @@
         </small>
       </div>
 
+      <div class="field">
+        <label for="image">Image URL (optional)</label>
+        <input id="image" type="url" formControlName="image" placeholder="https://…" />
+      </div>
+
       <p class="error" *ngIf="formError">{{ formError }}</p>
 
       <div class="modal-actions">
@@ -180,14 +175,11 @@
 
     <div class="modal-body">
       <p class="hint">
-        Upload a CSV with columns <code>name, category, price</code>. Large files are processed
-        in the background — you can watch progress below.
-        <button type="button" class="link-btn" (click)="downloadTemplate()">
-          Download template
-        </button>
+        Upload a CSV with columns <code>name, category, price, image</code> (image optional). Large
+        files are processed in the background — watch progress below.
+        <button type="button" class="link-btn" (click)="downloadTemplate()">Download template</button>
       </p>
 
-      <!-- File picker (hidden while a job is running / done) -->
       <div class="field" *ngIf="!job">
         <input type="file" accept=".csv,text/csv" (change)="onFileSelected($event)" />
         <small *ngIf="selectedFile" class="muted">
@@ -197,11 +189,14 @@
 
       <p class="error" *ngIf="bulkError">{{ bulkError }}</p>
 
-      <!-- Progress -->
       <div class="progress-block" *ngIf="job">
         <div class="progress-head">
-          <span class="badge" [class.done]="job.status === 'completed'"
-                [class.failed]="job.status === 'failed'">{{ job.status }}</span>
+          <span
+            class="badge"
+            [class.done]="job.status === 'completed'"
+            [class.failed]="job.status === 'failed'"
+            >{{ job.status }}</span
+          >
           <span>{{ job.processed }} / {{ job.total }} rows</span>
         </div>
 

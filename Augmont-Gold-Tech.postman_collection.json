@@ -11,6 +11,7 @@
       "name": "Users",
       "item": [
         { "name": "List users", "request": { "method": "GET", "url": "{{baseUrl}}/users" } },
+        { "name": "Login", "request": { "method": "POST", "url": "{{baseUrl}}/users/login" } },
         { "name": "Get user by id", "request": { "method": "GET", "url": "{{baseUrl}}/users/{{userId}}" } },
         { "name": "Create user", "request": { "method": "POST", "url": "{{baseUrl}}/users" } },
         { "name": "Update user", "request": { "method": "PUT", "url": "{{baseUrl}}/users/{{userId}}" } },
@@ -30,7 +31,9 @@
     {
       "name": "Products",
       "item": [
-        { "name": "List products", "request": { "method": "GET", "url": "{{baseUrl}}/products" } },
+        { "name": "List products", "request": { "method": "GET", "url": "{{baseUrl}}/products?page=1&pageSize=10&sort=price&order=asc&search=&categoryId=" } },
+        { "name": "Report (CSV)", "request": { "method": "GET", "url": "{{baseUrl}}/products/report?format=csv" } },
+        { "name": "Report (XLSX)", "request": { "method": "GET", "url": "{{baseUrl}}/products/report?format=xlsx" } },
         { "name": "Get product by id", "request": { "method": "GET", "url": "{{baseUrl}}/products/{{productId}}" } },
         { "name": "Create product", "request": { "method": "POST", "url": "{{baseUrl}}/products" } },
         { "name": "Update product", "request": { "method": "PUT", "url": "{{baseUrl}}/products/{{productId}}" } },

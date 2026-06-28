@@ -117,7 +117,13 @@ export async function processJob(jobId: string, rows: ParsedRow[]): Promise<void
   try {
     for (let start = 0; start < rows.length; start += BATCH_SIZE) {
       const chunk = rows.slice(start, start + BATCH_SIZE);
-      const valid: { id: string; name: string; categoryId: string; price: number }[] = [];
+      const valid: {
+        id: string;
+        name: string;
+        categoryId: string;
+        price: number;
+        image: string | null;
+      }[] = [];
 
       chunk.forEach((raw, indexInChunk) => {
         const rowNumber = start + indexInChunk + 2; // +1 header, +1 to 1-base
@@ -145,7 +151,13 @@ export async function processJob(jobId: string, rows: ParsedRow[]): Promise<void
           id = generateId();
         }
         usedIds.add(id);
-        valid.push({ id, name: result.data.name, categoryId, price: result.data.price });
+        valid.push({
+          id,
+          name: result.data.name,
+          categoryId,
+          price: result.data.price,
+          image: result.data.image || null,
+        });
       });
 
       if (valid.length > 0) {

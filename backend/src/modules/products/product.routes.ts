@@ -21,9 +21,10 @@ const upload = multer({
 
 const router = Router();
 
-// Bulk upload (declare before "/:id" so the path isn't captured as an id).
+// Declare specific paths before "/:id" so they aren't captured as an id.
 router.post('/bulk-upload', upload.single('file'), productController.bulkUpload);
 router.get('/bulk-upload/:jobId', productController.bulkStatus);
+router.get('/report', productController.report);
 
 router.get('/', productController.list);
 router.get('/:id', productController.get);

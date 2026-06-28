@@ -1,6 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
 import { userService } from './user.service';
-import { createUserSchema, updateUserSchema } from './user.validation';
+import { createUserSchema, loginSchema, updateUserSchema } from './user.validation';
 import { AppError } from '../../middleware/errorHandler';
 
 function parseId(raw: string): string {
@@ -50,6 +50,15 @@ export const userController = {
     try {
       await userService.remove(parseId(req.params.id));
       res.status(204).send();
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  async login(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = loginSchema.parse(req.body);
+      res.json(await userService.login(data));
     } catch (err) {
       next(err);
     }

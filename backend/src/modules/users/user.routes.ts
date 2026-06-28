@@ -3,6 +3,7 @@ import { userController } from './user.controller';
 
 const router = Router();
 
+router.post('/login', userController.login);
 router.get('/', userController.list);
 router.get('/:id', userController.get);
 router.post('/', userController.create);

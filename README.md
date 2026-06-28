@@ -62,20 +62,44 @@ npm run dev
 
 ### API endpoints
 
-| Method | Path                               | Description                         |
-| ------ | ---------------------------------- | ----------------------------------- |
-| check  |
-| GET    | `/api/users`                       | List users                          |
-| POST   | `/api/users`                       | Create a user                       |
-| PUT    | `/api/users/:id`                   | Update a user                       |
-| DELETE | `/api/users/:id`                   | Delete a user                       |
-| GET    | `/api/products`                    | List products                       |
-| POST   | `/api/products`                    | Create a product                    |
-| POST   | `/api/products/bulk-upload`        | Upload CSV → returns a job id (202) |
-| GET    | `/api/products/bulk-upload/:jobId` | Poll bulk upload progress           |
-| GET    | `/api/categories`                  | List categories                     |
+| Method | Path                               | Description                                  |
+| ------ | ---------------------------------- | -------------------------------------------- |
+| GET    | `/api/health`                      | Health check                                 |
+| GET    | `/api/users`                       | List users (password never returned)         |
+| POST   | `/api/users`                       | Create a user (password is bcrypt-hashed)    |
+| PUT    | `/api/users/:id`                   | Update a user                                |
+| DELETE | `/api/users/:id`                   | Delete a user                                |
+| POST   | `/api/users/login`                 | Verify email + password                      |
+| GET    | `/api/products`                    | List products (paginated/sorted/searchable)  |
+| POST   | `/api/products`                    | Create a product                             |
+| GET    | `/api/products/report`             | Download report (CSV/XLSX, streamed)         |
+| POST   | `/api/products/bulk-upload`        | Upload CSV → returns a job id (202)          |
+| GET    | `/api/products/bulk-upload/:jobId` | Poll bulk upload progress                    |
+| GET    | `/api/categories`                  | List categories                              |
 
 (Products, categories and users all expose the standard `GET/POST/PUT/DELETE` CRUD set.)
+
+### Product list query params (server-side)
+
+`GET /api/products` supports:
+
+| Param        | Example          | Description                                  |
+| ------------ | ---------------- | -------------------------------------------- |
+| `page`       | `2`              | 1-based page number (default 1)              |
+| `pageSize`   | `10`             | Rows per page (default 10, max 200)          |
+| `sort`       | `price`          | `price` \| `name` \| `createdAt`             |
+| `order`      | `asc` / `desc`   | Sort direction                               |
+| `search`     | `gold`           | Matches product **name** or **category name**|
+| `categoryId` | `FQUAJ`          | Filter to one category                       |
+
+Response: `{ data: Product[], total, page, pageSize, totalPages }`.
+
+### Report generation
+
+`GET /api/products/report?format=csv|xlsx` streams the report and honours the
+same `search` / `categoryId` / `sort` / `order` params. Rows are fetched and
+written in **batches** (CSV streamed directly; XLSX via ExcelJS streaming
+writer), so large exports never hit a gateway (504) timeout.
 
 ### Bulk product upload (no 504 on large files)
 

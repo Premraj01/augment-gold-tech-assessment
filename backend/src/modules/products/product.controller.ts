@@ -1,8 +1,9 @@
 import { NextFunction, Request, Response } from 'express';
 import { productService } from './product.service';
-import { createProductSchema, updateProductSchema } from './product.validation';
+import { createProductSchema, listQuerySchema, updateProductSchema } from './product.validation';
 import { AppError } from '../../middleware/errorHandler';
 import { createJob, getJob, parseCsv, processJob } from './bulk.service';
+import { streamCsv, streamXlsx } from './report.service';
 
 function parseId(raw: string): string {
   const id = raw?.trim();
@@ -13,9 +14,31 @@ function parseId(raw: string): string {
 }
 
 export const productController = {
-  async list(_req: Request, res: Response, next: NextFunction) {
+  async list(req: Request, res: Response, next: NextFunction) {
     try {
-      res.json(await productService.findAll());
+      const query = listQuerySchema.parse(req.query);
+      res.json(await productService.list(query));
+    } catch (err) {
+      next(err);
+    }
+  },
+
+  // Streaming report download (CSV or XLSX), honouring the same search/filter/sort.
+  async report(req: Request, res: Response, next: NextFunction) {
+    try {
+      const query = listQuerySchema.parse(req.query);
+      const format = String(req.query.format ?? 'csv').toLowerCase();
+      const filters = {
+        search: query.search,
+        categoryId: query.categoryId,
+        sort: query.sort,
+        order: query.order,
+      };
+      if (format === 'xlsx') {
+        await streamXlsx(res, filters);
+      } else {
+        await streamCsv(res, filters);
+      }
     } catch (err) {
       next(err);
     }

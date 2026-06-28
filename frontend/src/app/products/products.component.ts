@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, HostListener, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { BulkUploadJob, ProductService } from './product.service';
-import { Product } from './product.model';
+import { Product, ProductQuery } from './product.model';
 import { CategoryService } from '../categories/category.service';
 import { Category } from '../categories/category.model';
 
@@ -19,23 +19,23 @@ export class ProductsComponent implements OnInit, OnDestroy {
   private fb = inject(FormBuilder);
 
   products: Product[] = [];
-  filtered: Product[] = [];
-  paged: Product[] = [];
-
-  // Categories from the Categories table (for the filter + modal dropdowns).
   categoryList: Category[] = [];
 
   loading = false;
   error: string | null = null;
 
-  // Toolbar state
+  // Server-side query state
   search = '';
   categoryFilter = '';
-
-  // Pagination state
+  sort: ProductQuery['sort'] = 'createdAt';
+  order: ProductQuery['order'] = 'desc';
   page = 1;
   pageSize = 5;
+  total = 0;
+  totalPages = 1;
   readonly pageSizeOptions = [5, 10, 20, 50];
+
+  private searchDebounce: ReturnType<typeof setTimeout> | null = null;
 
   // Row actions menu
   openMenuId: string | null = null;
@@ -54,10 +54,13 @@ export class ProductsComponent implements OnInit, OnDestroy {
   job: BulkUploadJob | null = null;
   private pollTimer: ReturnType<typeof setTimeout> | null = null;
 
+  exporting = false;
+
   form = this.fb.nonNullable.group({
     name: ['', [Validators.required]],
     categoryId: ['', [Validators.required]],
     price: [0, [Validators.required, Validators.min(0)]],
+    image: [''],
   });
 
   ngOnInit(): void {
@@ -67,6 +70,7 @@ export class ProductsComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.stopPolling();
+    if (this.searchDebounce) clearTimeout(this.searchDebounce);
   }
 
   loadCategories(): void {
@@ -78,14 +82,27 @@ export class ProductsComponent implements OnInit, OnDestroy {
     });
   }
 
+  private currentQuery(): ProductQuery {
+    return {
+      page: this.page,
+      pageSize: this.pageSize,
+      search: this.search.trim(),
+      categoryId: this.categoryFilter,
+      sort: this.sort,
+      order: this.order,
+    };
+  }
+
   load(): void {
     this.loading = true;
     this.error = null;
-    this.productService.list().subscribe({
-      next: (products) => {
-        this.products = products;
+    this.productService.list(this.currentQuery()).subscribe({
+      next: (res) => {
+        this.products = res.data;
+        this.total = res.total;
+        this.totalPages = res.totalPages;
+        this.page = res.page;
         this.loading = false;
-        this.recompute();
       },
       error: () => {
         this.error = 'Failed to load products. Is the API running on :3000?';
@@ -94,94 +111,85 @@ export class ProductsComponent implements OnInit, OnDestroy {
     });
   }
 
-  get totalPages(): number {
-    return Math.max(1, Math.ceil(this.filtered.length / this.pageSize));
-  }
-
   get rangeStart(): number {
-    return this.filtered.length === 0 ? 0 : (this.page - 1) * this.pageSize + 1;
+    return this.total === 0 ? 0 : (this.page - 1) * this.pageSize + 1;
   }
 
   get rangeEnd(): number {
-    return Math.min(this.page * this.pageSize, this.filtered.length);
+    return Math.min(this.page * this.pageSize, this.total);
   }
 
-  recompute(): void {
-    const term = this.search.trim().toLowerCase();
-    this.filtered = this.products.filter((p) => {
-      const matchesSearch =
-        !term ||
-        p.name.toLowerCase().includes(term) ||
-        (p.category?.name ?? '').toLowerCase().includes(term) ||
-        String(p.id).includes(term);
-      const matchesCategory = !this.categoryFilter || p.categoryId === this.categoryFilter;
-      return matchesSearch && matchesCategory;
-    });
-
-    if (this.page > this.totalPages) {
-      this.page = this.totalPages;
-    }
-    const start = (this.page - 1) * this.pageSize;
-    this.paged = this.filtered.slice(start, start + this.pageSize);
-  }
-
-  // ---- Toolbar handlers ----
+  // ---- Toolbar handlers (all re-query the server) ----
   onSearchChange(): void {
-    this.page = 1;
-    this.recompute();
+    if (this.searchDebounce) clearTimeout(this.searchDebounce);
+    this.searchDebounce = setTimeout(() => {
+      this.page = 1;
+      this.load();
+    }, 300);
   }
 
   onFilterChange(): void {
     this.page = 1;
-    this.recompute();
+    this.load();
   }
 
   onPageSizeChange(): void {
     this.page = 1;
-    this.recompute();
+    this.load();
   }
 
   clearFilters(): void {
     this.search = '';
     this.categoryFilter = '';
     this.page = 1;
-    this.recompute();
+    this.load();
+  }
+
+  // Sort by price (toggles asc/desc); clicking again flips the direction.
+  sortByPrice(): void {
+    if (this.sort === 'price') {
+      this.order = this.order === 'asc' ? 'desc' : 'asc';
+    } else {
+      this.sort = 'price';
+      this.order = 'asc';
+    }
+    this.page = 1;
+    this.load();
   }
 
   // ---- Pagination ----
   prevPage(): void {
     if (this.page > 1) {
       this.page--;
-      this.recompute();
+      this.load();
     }
   }
 
   nextPage(): void {
     if (this.page < this.totalPages) {
       this.page++;
-      this.recompute();
+      this.load();
     }
   }
 
-  // ---- Export ----
-  exportCsv(): void {
-    const rows = this.filtered;
-    const header = ['ID', 'Name', 'Category', 'Price'];
-    const escape = (value: string | number) => {
-      const str = String(value).replace(/"/g, '""');
-      return /[",\n]/.test(str) ? `"${str}"` : str;
-    };
-    const lines = [
-      header.join(','),
-      ...rows.map((p) => [p.id, p.name, p.category?.name ?? '', p.price].map(escape).join(',')),
-    ];
-    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `products-${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+  // ---- Report download (server-side, honours current filters) ----
+  downloadReport(format: 'csv' | 'xlsx'): void {
+    this.exporting = true;
+    this.productService.downloadReport(format, this.currentQuery()).subscribe({
+      next: (blob) => {
+        this.exporting = false;
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `products-${new Date().toISOString().slice(0, 10)}.${format}`;
+        link.click();
+        URL.revokeObjectURL(url);
+      },
+      error: () => {
+        this.exporting = false;
+        this.error = 'Report download failed';
+      },
+    });
   }
 
   // ---- Row actions menu ----
@@ -194,7 +202,6 @@ export class ProductsComponent implements OnInit, OnDestroy {
     this.openMenuId = null;
   }
 
-  // Close the open menu when clicking anywhere else on the page.
   @HostListener('document:click')
   onDocumentClick(): void {
     this.closeMenu();
@@ -204,7 +211,7 @@ export class ProductsComponent implements OnInit, OnDestroy {
   openAdd(): void {
     this.editingId = null;
     this.formError = null;
-    this.form.reset({ name: '', categoryId: '', price: 0 });
+    this.form.reset({ name: '', categoryId: '', price: 0, image: '' });
     this.modalOpen = true;
   }
 
@@ -215,6 +222,7 @@ export class ProductsComponent implements OnInit, OnDestroy {
       name: product.name,
       categoryId: product.categoryId,
       price: product.price,
+      image: product.image ?? '',
     });
     this.modalOpen = true;
   }
@@ -290,7 +298,6 @@ export class ProductsComponent implements OnInit, OnDestroy {
 
     this.productService.bulkUpload(this.selectedFile).subscribe({
       next: (ack) => {
-        // Upload accepted instantly; now poll for background progress.
         this.job = {
           id: ack.jobId,
           status: 'pending',
@@ -317,7 +324,7 @@ export class ProductsComponent implements OnInit, OnDestroy {
         if (job.status === 'completed' || job.status === 'failed') {
           this.uploading = false;
           this.stopPolling();
-          this.load(); // refresh the table with newly inserted products
+          this.load();
           this.loadCategories();
         } else {
           this.pollTimer = setTimeout(() => this.pollJob(jobId), 800);
@@ -346,7 +353,8 @@ export class ProductsComponent implements OnInit, OnDestroy {
   }
 
   downloadTemplate(): void {
-    const csv = 'name,category,price\nExample Gold Coin,Gold,7250\nExample Silver Bar,Silver,9200\n';
+    const csv =
+      'name,category,price,image\nExample Gold Coin,Gold,7250,\nExample Silver Bar,Silver,9200,\n';
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');

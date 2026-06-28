@@ -4,6 +4,27 @@
   margin: 0 auto;
 }
 
+.thumb {
+  width: 36px;
+  height: 36px;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid #eaecf0;
+  display: block;
+}
+
+.sortable {
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+.sortable:hover {
+  color: #6941c6;
+}
+.sort-ind {
+  font-size: 0.7rem;
+}
+
 /* Bulk upload modal */
 .hint {
   font-size: 0.88rem;

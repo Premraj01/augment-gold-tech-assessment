@@ -38,6 +38,7 @@ export class UsersComponent implements OnInit {
   form = this.fb.nonNullable.group({
     name: ['', [Validators.required]],
     email: ['', [Validators.required, Validators.email]],
+    password: ['', [Validators.required, Validators.minLength(6)]],
   });
 
   ngOnInit(): void {
@@ -156,14 +157,20 @@ export class UsersComponent implements OnInit {
   openAdd(): void {
     this.editingId = null;
     this.formError = null;
-    this.form.reset({ name: '', email: '' });
+    this.form.reset({ name: '', email: '', password: '' });
+    // Password is required when creating.
+    this.form.controls.password.setValidators([Validators.required, Validators.minLength(6)]);
+    this.form.controls.password.updateValueAndValidity();
     this.modalOpen = true;
   }
 
   openEdit(user: User): void {
     this.editingId = user.id;
     this.formError = null;
-    this.form.setValue({ name: user.name, email: user.email });
+    this.form.reset({ name: user.name, email: user.email, password: '' });
+    // Password is optional when editing (leave blank to keep current one).
+    this.form.controls.password.setValidators([Validators.minLength(6)]);
+    this.form.controls.password.updateValueAndValidity();
     this.modalOpen = true;
   }
 
@@ -178,7 +185,12 @@ export class UsersComponent implements OnInit {
     }
     this.saving = true;
     this.formError = null;
-    const payload = this.form.getRawValue();
+    const raw = this.form.getRawValue();
+    // On edit, omit an empty password so the existing one is kept.
+    const payload =
+      this.editingId !== null && !raw.password
+        ? { name: raw.name, email: raw.email }
+        : raw;
     const request$ =
       this.editingId === null
         ? this.userService.create(payload)
